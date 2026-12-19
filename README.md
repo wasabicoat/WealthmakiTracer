@@ -21,3 +21,11 @@ globalThis.loadPDF=getDocument
 ```
 
 Run the browser checks with Python Playwright and Chromium via `python tests/profiles.py` while serving this directory with `python -m http.server 8432 --bind 127.0.0.1`.
+
+## ประวัติการใช้งาน
+
+เก็บประวัติของแต่ละบัญชีใน IndexedDB ของเบราว์เซอร์เดิม แยกจากไฟล์สำรอง รายละเอียดเหตุการณ์เข้ารหัสด้วย AES-GCM ยกเว้นเวลาและเวลายืนยันตัวตนล้มเหลวของบัญชีที่มีอยู่ (สูงสุด 100 ครั้ง) จำกัดรวม 1,000 รายการและย้อนหลัง 90 วันโดยตัดรายการเก่าเมื่อใช้งาน ประวัติในเครื่องอาจถูกลบหรือย้อนกลับได้ ไม่มีระบบตรวจสอบส่วนกลางหรือการรับรองตำแหน่ง
+
+ผู้ใช้เลือกอนุญาตแยกกันสำหรับแต่ละรอบได้ หลังยืนยันตัวตนสำเร็จ เว็บติดต่อ ipapi.co/json/ เฉพาะเมื่อยินยอมให้บันทึก IP และใช้ Geolocation API เฉพาะเมื่อยินยอมให้ใช้พิกัด ข้อมูลดังกล่าวอ้างอิงตอนเข้าใช้งาน ถอนความยินยอมสำหรับเหตุการณ์ถัดไปได้ที่หน้าประวัติ การเปิดหน้าเว็บอยู่ภายใต้นโยบายโฮสต์ GitHub Pages ด้วย
+
+Run `python tests/audit.py` against the same local test server to verify consent with mocked location responses.

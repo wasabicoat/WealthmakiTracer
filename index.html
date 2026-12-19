@@ -2,7 +2,7 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-H6vWnXFzvdZ+bUanEBiiv0BmLKEn2Xkv1ghVQKYA41k=' 'sha256-/GsrMqQFJQcx5MsbXZemGXK4YFuvOcfbBg4H4qp9K/c='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ipapi.co/json/; style-src 'unsafe-inline'; script-src 'sha256-H6vWnXFzvdZ+bUanEBiiv0BmLKEn2Xkv1ghVQKYA41k=' 'sha256-jhTcvq305qgkvwcPnJHwbdENZv3wv1F4lcJyvQiG7HM='; base-uri 'none'; form-action 'none'">
 <title>WealthMaki • เส้นทางเงินลงทุน</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#162d42;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}nav,main{width:min(1150px,93%);margin:auto}header{background:#10283d;color:white}nav,.line,.filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{height:76px;font-size:21px;font-weight:750}small,.over{font-size:11px;letter-spacing:1.6px;font-weight:750;color:#087968}nav small{color:#65e1c4}button,select,input{border:1px solid #dae3eb;border-radius:9px;background:white;font:inherit;color:inherit;padding:8px 12px;max-width:100%}button,select{cursor:pointer}button:hover{filter:brightness(.94)}nav button{margin-left:auto;background:#55e0bc;color:#10283d;font-size:15px;font-weight:bold;border:none}main{padding:32px 0}.line{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:30px}h2{font-size:18px}p{padding:12px 16px;border-radius:10px;margin:16px 0;background:#e2edf9;color:#28547a}#gain{background:#daf5eb;color:#136757}
 #cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}article,.panel{padding:21px;background:white;border:1px solid #e0e7ee;border-radius:16px;box-shadow:0 4px 10px #12284204}article small{float:right;color:var(--c)}article span:before{content:'';display:inline-block;background:var(--c);width:9px;height:9px;border-radius:50%;margin-right:8px}strong{display:block;font-size:clamp(18px,2vw,27px);margin:10px 0 2px}article div,.panel span,footer{font-size:13px;color:#607589}.SUB{--c:#008674}.RED{--c:#d95946}.SWIN{--c:#3475d0}.SWOUT{--c:#8860ca}.panel{margin:18px 0}
@@ -19,6 +19,7 @@
 .category{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:6px;background:#e4effb;color:#28547a;font:600 12px/1.6 system-ui;letter-spacing:0;white-space:normal}.return-line{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;padding:14px 0;color:#536a7d;font-size:13px}.return-line strong{margin:3px 0;font-size:18px;color:#162d42}.return-line .positive{color:#00765d}.return-line .negative{color:#bf402e}.return-line>div:last-child{border-left:3px solid #559698;padding-left:12px}#origins details{border-top:1px solid #dae6ee;margin-top:14px;padding-top:12px}#origins>details{max-height:540px;overflow:auto}.lot,.related{background:#f3f7fa;border-radius:12px;padding:12px;margin-top:10px}.related h3{margin:0;font-size:15px}.step .category{font-size:11px}
 @media(max-width:700px){.return-line{grid-template-columns:1fr 1fr}.return-line strong{font-size:15px}.return-line>div:last-child{grid-column:1/-1}.return-line>div:last-child strong{font-size:20px}}
 [hidden]{display:none!important}.login{max-width:440px;margin:4vh auto;padding:30px}.login label{display:block;margin:14px 0 4px}.login input:not([type=checkbox]){width:100%;margin-top:5px}.login .link{display:block;margin:14px 0;width:auto}.primary{background:#076c60;color:white;border:none;font-weight:650}.login .primary{width:100%;margin:20px 0 4px;padding:12px}.login .check{display:flex;gap:6px;align-items:center}#authMessage,#status{color:#923c21;margin:12px 0;overflow-wrap:anywhere}button:disabled{opacity:.6;cursor:wait}.account{margin-bottom:15px;font-size:14px;overflow-wrap:anywhere}#comparison{max-height:280px;overflow:auto;margin:15px 0}#comparison li{margin-bottom:5px}.account span{color:#076c60;font-weight:bold}#review{border:2px solid #008674}
+.login{max-width:540px}.consent{margin:18px 0 0;padding:12px 16px 16px;border:1px solid #c7d8e4;border-radius:12px;color:#496177;font-size:13px}.consent legend,.consent label,.security summary{color:#075f55;font-weight:650;font-size:15px}.consent details,.security .line,#privacyState{margin:12px 0}.consent input{flex:none}.security button{margin:3px 0;font-size:14px}.security{padding:15px 20px}#logList{overflow:auto;max-height:460px}#logList details{border-top:1px solid #dde7ee;padding:10px 0;overflow-wrap:anywhere}#logList summary{font-size:14px}#auditWarning{color:#a13a28}.security[open]>summary{margin-bottom:10px}
 </style>
 <header><nav><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#55e0bc"/><path d="M7 12l6 13 5-10 5 10 6-15" stroke="#102940" stroke-width="3" fill="none" stroke-linejoin="round"/></svg> WealthMaki <small>TRACER</small>
 <button hidden id="open">＋ เปิด PDF</button><input id="files" type="file" accept=".pdf,application/pdf" hidden></nav></header>
@@ -32,6 +33,15 @@
 <label id="confirmLabel" hidden>ยืนยันรหัสผ่าน<input id="confirm" type="password" maxlength="256" autocomplete="new-password"></label>
 <label class="check"><input id="remember" type="checkbox"> จำการเข้าสู่ระบบบนเครื่องนี้</label>
 <div class="basis">เลือกเฉพาะเครื่องส่วนตัว คนที่ใช้เบราว์เซอร์นี้จะเปิดบัญชีที่จำไว้ได้โดยไม่ต้องใช้รหัสผ่าน</div>
+<fieldset class="consent"><legend>ความยินยอมสำหรับการเข้าครั้งนี้</legend>
+<div>ใช้ตรวจสอบการเข้าถึงบัญชี เลือกได้แยกกัน ไม่เลือกก็เข้าใช้ได้</div>
+<label class="check"><input type="checkbox" id="ipConsent" autocomplete="off"> ยินยอมบันทึก IP สาธารณะและพื้นที่โดยประมาณ</label>
+<div>เบราว์เซอร์จะติดต่อ ipapi.co หนึ่งครั้งหลังยืนยันตัวตน ผู้ให้บริการจะเห็น IP และข้อมูลคำขอเพื่อระบุเมือง จังหวัด และประเทศ ไม่ส่งชื่อผู้ใช้หรือข้อมูลลงทุน <a href="https://ipapi.co/privacy/" target="_blank" rel="noreferrer noopener">นโยบาย ipapi.co</a></div>
+<label class="check"><input type="checkbox" id="geoConsent" autocomplete="off"> ยินยอมบันทึกพิกัดอุปกรณ์และความแม่นยำ</label>
+<div>ขอตำแหน่งจากเบราว์เซอร์ครั้งเดียวหลังเข้าสู่ระบบ อุปกรณ์อาจใช้บริการระบุตำแหน่งของระบบ เว็บไม่ส่งพิกัดไปยัง ipapi.co</div>
+<details><summary>การจัดเก็บและถอนความยินยอม</summary>
+ระบบบันทึกกิจกรรมสำคัญ เวลา และการเลือกของคุณเพื่อความปลอดภัย เก็บในเบราว์เซอร์แยกตามบัญชี สูงสุด 1,000 เหตุการณ์ย้อนหลัง 90 วัน ล้างรายการเก่าเมื่อใช้งาน ไม่รวมในไฟล์สำรอง เวลาเหตุการณ์และเวลาใส่รหัสผิด (สูงสุด 100 ครั้ง) เก็บโดยไม่เข้ารหัส ไม่มีการเก็บตำแหน่งเมื่อรหัสผิด ถอนความยินยอมสำหรับกิจกรรมถัดไปได้ในประวัติการใช้งาน การถอนจะไม่ลบประวัติเดิม GitHub อาจบันทึก IP เมื่อให้บริการหน้าเว็บตามนโยบายของตน</details>
+</fieldset>
 <button class="primary" id="unlock">เข้าสู่ระบบ</button>
 </form>
 <button id="toggle" class="link">สร้างบัญชีใหม่</button>
@@ -42,6 +52,15 @@
 </section></main>
 <main id="workspace" hidden>
 <div class="line account"><span id="identity"></span><div><button id="backup">สำรองข้อมูล</button> <button id="logout">ออกจากระบบและลืมเครื่องนี้</button></div></div>
+<details class="panel security" id="audit">
+<summary>ประวัติการใช้งานและความยินยอม</summary>
+<div id="privacyState"></div>
+<button id="stopIP">ถอนความยินยอม IP</button> <button id="stopGeo">ถอนความยินยอมพิกัด</button>
+<div class="basis">ตำแหน่งเมื่อเข้าสู่ระบบ • IP อาจชี้ไปยังผู้ให้บริการหรือ VPN • พิกัดอุปกรณ์เป็นค่าประมาณ ไม่มีการติดตามต่อเนื่อง</div>
+<div class="basis">แสดงเวลาเครื่องนี้ • ข้อมูลย้อนหลังเฉพาะเบราว์เซอร์นี้ สูงสุด 90 วันหรือ 1,000 เหตุการณ์ • ไม่รวมในไฟล์สำรอง</div>
+<div class="line"><select id="eventFilter" aria-label="ประเภทเหตุการณ์"></select><button id="refreshLog">โหลดประวัติอีกครั้ง</button></div>
+<div id="logList"></div></details>
+<div id="auditWarning" role="alert"></div>
 <div id="status" role="status"></div>
 <section id="review" class="panel" hidden>
 <h2>ตรวจสอบก่อนบันทึก</h2><div id="comparison"></div>
@@ -311,6 +330,7 @@ function el(tag,text,cls){
   return e
 }
 function choose(r){
+  noteEvent('ดูเส้นทางเงิน','รายการ #'+(r.id+1)+' · '+r.date+' · '+r.type)
   selected=r
   render()
   $('trace').focus({preventScroll:true})
@@ -382,8 +402,8 @@ function render(){
     for(const n of [fmt(r.units/10000,4),fmt(r.nav,4),baht(r.amount)])tr.insertCell().textContent=n
   }
 }
-$('latest').onclick=()=>{$('until').value=data.end; replay()}
-$('until').onchange=replay
+$('latest').onclick=()=>{$('until').value=data.end; replay();noteEvent('ดูข้อมูลล่าสุด',data.end)}
+$('until').onchange=()=>{replay();noteEvent('ดูประวัติย้อนหลัง',$('until').value||data.end)}
 $('reset').onclick=()=>{$('query').value=$('year').value=$('kind').value=''; setCategory('')}
 $('order').onclick=()=>{
   direction*=-1
@@ -735,7 +755,7 @@ function setMode(next){
   $('password').required=mode!=='login'
   $('password').placeholder=creating?'อย่างน้อย 12 ตัวอักษร':mode==='login'?'เว้นว่างได้เฉพาะบัญชีที่จำไว้':'รหัสผ่านเดิมของไฟล์สำรอง'
   $('password').value=$('confirm').value=''
-  $('remember').checked=false
+  $('remember').checked=$('ipConsent').checked=$('geoConsent').checked=false
   $('authMessage').textContent=mode==='restore'?'กู้คืนได้เมื่อไม่มีชื่อผู้ใช้นี้ในเบราว์เซอร์ เพื่อป้องกันการเขียนทับ':''
 }
 $('toggle').onclick=()=>setMode(mode==='login'?'create':'login')
@@ -753,7 +773,7 @@ $('backupFile').onchange=async e=>{
   }catch{$('authMessage').textContent='ไฟล์สำรองไม่ถูกต้อง'}
 }
 function authBusy(busy){
-  for(const id of ['unlock','toggle','restore','user','password','confirm','remember'])$(id).disabled=busy
+  for(const id of ['unlock','toggle','restore','user','password','confirm','remember','ipConsent','geoConsent'])$(id).disabled=busy
 }
 $('login').onsubmit=async e=>{
   e.preventDefault()
@@ -781,14 +801,28 @@ $('login').onsubmit=async e=>{
       try{
         key=password?await derive(password,record.salt):existing.key
         report=await unseal(record,key)
-      }catch{throw Error('รหัสผ่านไม่ถูกต้องหรือข้อมูลเสียหาย')}
+      }catch{
+        if(existing)await profile(user,saved=>{
+          const failed=[...(saved.failed||[]),Date.now()].filter(t=>t>Date.now()-retention).slice(-100)
+          return {...saved,failed,events:retain(saved.events).slice(-(1000-failed.length))}
+        })
+        throw Error('รหัสผ่านไม่ถูกต้องหรือข้อมูลเสียหาย')
+      }
     }
     const remember=$('remember').checked||!password
+    const {context,decision}=await beginVisit(user,key)
+    const method=password?'รหัสผ่าน':'กุญแจที่จำไว้'
+    const entered=await eventRecord(context,{create:'สร้างบัญชี',restore:'กู้คืนข้อมูล',login:'เข้าสู่ระบบ'}[mode],
+      method+' · '+(remember?'จำเครื่อง':'ไม่จำเครื่อง')+' · '+report.rows.length+' รายการ')
     await profile(user,previous=>{
       if(previous?.record.iv!==existing?.record.iv||(!password&&!previous?.key))throw Error('ข้อมูลเปลี่ยน กรุณาลองอีกครั้ง')
-      return {record,key:remember?key:null}
+      const failed=(previous?.failed||[]).filter(t=>t>Date.now()-retention)
+      const events=retain([...(previous?.events||[]),decision,entered]).slice(-(1000-failed.length))
+      return {record,key:remember?key:null,events,failed}
     })
-    session={user,key,record}
+    session={...context,record}
+    updatePrivacy()
+    $('authMessage').textContent=''
     $('login').reset()
     $('password').value=$('confirm').value=''
     $('identity').textContent=user+(remember?' · จำการเข้าสู่ระบบแล้ว':' · เข้ารหัสในเครื่อง')
@@ -801,13 +835,16 @@ $('login').onsubmit=async e=>{
 }
 $('logout').onclick=async()=>{
   try{
-    await profile(session.user,saved=>({...saved,key:null}))
+    const event=await eventRecord(session,'ออกจากระบบและลืมเครื่อง')
+    await profile(session.user,saved=>appendEvent({...saved,key:null},event))
     channel?.postMessage(session.user)
     $('workspace').hidden=true
     location.reload()
   }catch{$('status').textContent='ลืมเครื่องไม่สำเร็จ โปรดตรวจสอบพื้นที่จัดเก็บ'}
 }
-$('backup').onclick=()=>{
+$('backup').onclick=async()=>{
+  try{await writeEvent('ขอดาวน์โหลดไฟล์สำรอง',data.rows.length+' รายการ')}
+  catch{$('status').textContent='สำรองไม่ได้เนื่องจากบันทึกประวัติไม่สำเร็จ';return}
   const url=URL.createObjectURL(new Blob([JSON.stringify(session.record)],{type:'application/octet-stream'}))
   const link=el('a')
   link.href=url
@@ -821,7 +858,7 @@ function discard(){
   $('review').hidden=true
   $('comparison').replaceChildren()
 }
-$('cancel').onclick=discard
+$('cancel').onclick=()=>{noteEvent('ยกเลิกการนำเข้า');discard()}
 $('open').onclick=()=>$('files').click()
 $('files').onchange=async e=>{
   const file=e.target.files[0]
@@ -834,6 +871,7 @@ $('files').onchange=async e=>{
     const change=compare(data,await parsePDF(file))
     const {added,quotes,duplicates}=change
     const summary='รายการใหม่ '+added.length+' · ซ้ำ '+duplicates+' · ยอดปลายงวดใหม่ '+quotes.length
+    await writeEvent('ตรวจสอบ PDF',summary)
     if(!added.length&&!quotes.length){
       $('status').textContent=summary+' • ข้อมูลตรงกัน ไม่มีการบันทึกซ้ำ'
       return
@@ -846,7 +884,7 @@ $('files').onchange=async e=>{
     $('comparison').append(el('div',summary),el('div','ตรวจว่าเป็นรายงานของ '+session.user+' ก่อนบันทึก ข้อมูลเดิมจะยังอยู่','basis'),list)
     $('review').hidden=false
     $('review').scrollIntoView()
-  }catch(err){$('status').textContent='นำเข้าไม่ได้ • '+err.message+' • ยังไม่ได้บันทึก'}
+  }catch(err){noteEvent('ตรวจสอบ PDF ไม่สำเร็จ');$('status').textContent='นำเข้าไม่ได้ • '+err.message+' • ยังไม่ได้บันทึก'}
   finally{$('open').disabled=false}
 }
 $('save').onclick=async()=>{
@@ -856,15 +894,16 @@ $('save').onclick=async()=>{
   controls.forEach(id=>$(id).disabled=true)
   try{
     const record=await seal(session.user,session.record.salt,session.key,report)
+    const event=await eventRecord(session,'บันทึกข้อมูลใหม่','เพิ่ม '+added.length+' · ซ้ำ '+pending.duplicates+' · ยอดปลายงวด '+quotes.length+' · รวม '+report.rows.length+' รายการ')
     await profile(session.user,saved=>{
       currentRecord(saved)
-      return {...saved,record}
+      return appendEvent({...saved,record},event)
     })
     session.record=record
     discard()
     init(report)
     $('status').textContent='บันทึกแล้ว '+added.length+' รายการ · ยอดปลายงวดใหม่ '+quotes.length+' • ควรสำรองข้อมูลหลังบันทึก'
-  }catch(err){$('status').textContent='บันทึกไม่สำเร็จ • '+err.message}
+  }catch(err){noteEvent('บันทึกข้อมูลไม่สำเร็จ');$('status').textContent='บันทึกไม่สำเร็จ • '+err.message}
   finally{controls.forEach(id=>$(id).disabled=false)}
 }
 setMode('login')
@@ -872,4 +911,132 @@ setMode('login')
 // Reopen the sign-in screen on back/forward cache restoration.
 window.addEventListener('pagehide',()=>{$('workspace').hidden=true})
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
+
+// Each event uses a fresh IV and a different authenticated context from the portfolio.
+const policyVersion='1'
+const retention=90*86400000
+function retain(events=[]){
+  return events.filter(e=>e.time>Date.now()-retention).slice(-1000)
+}
+function auditParams(user,time,iv){
+  return {name:'AES-GCM',iv,additionalData:utf8.encode(JSON.stringify(['audit',1,user,time]))}
+}
+async function eventRecord(context,action,detail='',time=Date.now()){
+  const {user,key,visit,consent,place}=context
+  const event={action,detail,visit,consent,place,policyVersion}
+  const iv=random(12)
+  const payload=await crypto.subtle.encrypt(auditParams(user,time,iv),key,utf8.encode(JSON.stringify(event)))
+  return {time,iv,payload}
+}
+function appendEvent(saved,event){
+  const failed=(saved.failed||[]).filter(t=>t>Date.now()-retention)
+  const events=retain([...(saved.events||[]),event]).slice(-(1000-failed.length))
+  return {...saved,events,failed}
+}
+async function writeEvent(action,detail=''){
+  const event=await eventRecord(session,action,detail)
+  await profile(session.user,saved=>appendEvent(saved,event))
+}
+function noteEvent(action,detail){
+  writeEvent(action,detail).catch(()=>{$('auditWarning').textContent='บันทึกประวัติไม่สำเร็จ กรุณาตรวจพื้นที่จัดเก็บ'})
+}
+async function lookupIP(){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),6500)
+  try{
+    const response=await fetch('https://ipapi.co/json/',{
+      credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:controller.signal
+    })
+    if(!response.ok)throw Error()
+    const info=await response.json()
+    if(info.error||typeof info.ip!=='string'||!/^[a-f\d:.]{2,45}$/i.test(info.ip))throw Error()
+    const text=value=>typeof value==='string'?value.slice(0,100):'ไม่ทราบ'
+    return 'IP '+info.ip+' · เมือง '+text(info.city)+' · จังหวัด/ภูมิภาค '+text(info.region)+' · ประเทศ '+text(info.country_name)+' (ประมาณจาก ipapi.co)'
+  }catch{return 'ไม่สามารถตรวจ IP ได้ในครั้งนี้'}
+  finally{clearTimeout(timer)}
+}
+function deviceLocation(){
+  // Browsers may exclude time waiting for permission from the geolocation timeout.
+  return new Promise(done=>{
+    const timeout=setTimeout(()=>done('หมดเวลาขออนุญาตตำแหน่ง'),20000)
+    const resolve=value=>{clearTimeout(timeout);done(value)}
+    const unavailable='ไม่สามารถระบุตำแหน่งอุปกรณ์ได้'
+    try{
+      navigator.geolocation.getCurrentPosition(({coords:c})=>{
+        resolve('พิกัด '+c.latitude.toFixed(5)+', '+c.longitude.toFixed(5)+' · ความแม่นยำประมาณ '+Math.ceil(c.accuracy)+' เมตร')
+      },err=>resolve(err.code===1?'ไม่ได้รับอนุญาตจากอุปกรณ์':unavailable),
+      {enableHighAccuracy:true,timeout:10000,maximumAge:0})
+    }catch{resolve(unavailable)}
+  })
+}
+async function beginVisit(user,key){
+  const consent={ip:$('ipConsent').checked,geo:$('geoConsent').checked,at:Date.now()}
+  const visit=encode(random(9))
+  const context={user,key,visit,consent,place:{}}
+  const decision=await eventRecord(context,'เลือกความยินยอม','',consent.at)
+  if(consent.ip||consent.geo)$('authMessage').textContent='กำลังตรวจตำแหน่งตามที่เลือก…'
+  const [ip,geo]=await Promise.all([consent.ip?lookupIP():null,consent.geo?deviceLocation():null])
+  context.place={ip,geo}
+  return {context,decision}
+}
+function choices(consent){
+  return 'IP '+(consent.ip?'ยินยอม':'ไม่ยินยอม')+' · พิกัด '+(consent.geo?'ยินยอม':'ไม่ยินยอม')
+}
+function updatePrivacy(){
+  const {consent,place}=session
+  $('privacyState').textContent=[choices(consent),place.ip,place.geo].filter(Boolean).join(' • ')
+  $('stopIP').hidden=!consent.ip
+  $('stopGeo').hidden=!consent.geo
+}
+function withdraw(kind){
+  session.consent={...session.consent,[kind]:false,at:Date.now()}
+  session.place={...session.place,[kind]:null}
+  updatePrivacy()
+  writeEvent('ถอนความยินยอม',kind==='ip'?'IP':'พิกัดอุปกรณ์').then(refreshLog).catch(()=>{
+    $('auditWarning').textContent='หยุดใช้ตำแหน่งแล้ว แต่บันทึกประวัติไม่สำเร็จ'
+  })
+}
+$('stopIP').onclick=()=>withdraw('ip')
+$('stopGeo').onclick=()=>withdraw('geo')
+let logEntries=[]
+function drawLog(){
+  const box=$('logList')
+  box.replaceChildren()
+  for(const event of logEntries){
+    if($('eventFilter').value&&event.action!==$('eventFilter').value)continue
+    const item=el('details')
+    item.append(el('summary',new Date(event.time).toLocaleString('th-TH')+' · '+event.action))
+    item.append(el('div','บัญชี '+session.user+' · '+new Date(event.time).toISOString()))
+    if(event.detail)item.append(el('div',event.detail))
+    if(event.consent){
+      item.append(el('div',choices(event.consent)+' · นโยบาย '+event.policyVersion+' · รอบ '+event.visit))
+      for(const value of [event.place.ip,event.place.geo])if(value)item.append(el('div',value))
+    }
+    box.append(item)
+  }
+}
+async function refreshLog(){
+  const saved=await profile(session.user)
+  logEntries=await Promise.all(retain(saved.events).map(async e=>{
+    try{
+      const plain=await crypto.subtle.decrypt(auditParams(session.user,e.time,e.iv),session.key,e.payload)
+      return {...JSON.parse(new TextDecoder().decode(plain)),time:e.time}
+    }catch{return {time:e.time,action:'ตรวจสอบความถูกต้องของรายการไม่ได้'}}
+  }))
+  for(const time of saved.failed||[]){
+    if(time>Date.now()-retention)logEntries.push({time,action:'เข้าสู่ระบบไม่สำเร็จ'})
+  }
+  logEntries.sort((a,b)=>b.time-a.time)
+  const filter=$('eventFilter'),value=filter.value
+  filter.replaceChildren(new Option('ทุกเหตุการณ์',''),...[...new Set(logEntries.map(e=>e.action))].map(a=>new Option(a,a)))
+  filter.value=[...filter.options].some(o=>o.value===value)?value:''
+  drawLog()
+}
+$('eventFilter').onchange=drawLog
+$('refreshLog').onclick=refreshLog
+$('audit').ontoggle=async()=>{
+  if(!$('audit').open||!session)return
+  try{await writeEvent('เปิดประวัติการใช้งาน');await refreshLog()}
+  catch{$('auditWarning').textContent='เปิดประวัติไม่สำเร็จ'}
+}
 </script></html>

@@ -171,6 +171,7 @@ function el(tag,text,cls){
   return e
 }
 function choose(r){
+  noteEvent('ดูเส้นทางเงิน','รายการ #'+(r.id+1)+' · '+r.date+' · '+r.type)
   selected=r
   render()
   $('trace').focus({preventScroll:true})
@@ -242,8 +243,8 @@ function render(){
     for(const n of [fmt(r.units/10000,4),fmt(r.nav,4),baht(r.amount)])tr.insertCell().textContent=n
   }
 }
-$('latest').onclick=()=>{$('until').value=data.end; replay()}
-$('until').onchange=replay
+$('latest').onclick=()=>{$('until').value=data.end; replay();noteEvent('ดูข้อมูลล่าสุด',data.end)}
+$('until').onchange=()=>{replay();noteEvent('ดูประวัติย้อนหลัง',$('until').value||data.end)}
 $('reset').onclick=()=>{$('query').value=$('year').value=$('kind').value=''; setCategory('')}
 $('order').onclick=()=>{
   direction*=-1

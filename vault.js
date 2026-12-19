@@ -124,7 +124,7 @@ function setMode(next){
   $('password').required=mode!=='login'
   $('password').placeholder=creating?'อย่างน้อย 12 ตัวอักษร':mode==='login'?'เว้นว่างได้เฉพาะบัญชีที่จำไว้':'รหัสผ่านเดิมของไฟล์สำรอง'
   $('password').value=$('confirm').value=''
-  $('remember').checked=false
+  $('remember').checked=$('ipConsent').checked=$('geoConsent').checked=false
   $('authMessage').textContent=mode==='restore'?'กู้คืนได้เมื่อไม่มีชื่อผู้ใช้นี้ในเบราว์เซอร์ เพื่อป้องกันการเขียนทับ':''
 }
 $('toggle').onclick=()=>setMode(mode==='login'?'create':'login')
@@ -142,7 +142,7 @@ $('backupFile').onchange=async e=>{
   }catch{$('authMessage').textContent='ไฟล์สำรองไม่ถูกต้อง'}
 }
 function authBusy(busy){
-  for(const id of ['unlock','toggle','restore','user','password','confirm','remember'])$(id).disabled=busy
+  for(const id of ['unlock','toggle','restore','user','password','confirm','remember','ipConsent','geoConsent'])$(id).disabled=busy
 }
 $('login').onsubmit=async e=>{
   e.preventDefault()
@@ -170,14 +170,28 @@ $('login').onsubmit=async e=>{
       try{
         key=password?await derive(password,record.salt):existing.key
         report=await unseal(record,key)
-      }catch{throw Error('รหัสผ่านไม่ถูกต้องหรือข้อมูลเสียหาย')}
+      }catch{
+        if(existing)await profile(user,saved=>{
+          const failed=[...(saved.failed||[]),Date.now()].filter(t=>t>Date.now()-retention).slice(-100)
+          return {...saved,failed,events:retain(saved.events).slice(-(1000-failed.length))}
+        })
+        throw Error('รหัสผ่านไม่ถูกต้องหรือข้อมูลเสียหาย')
+      }
     }
     const remember=$('remember').checked||!password
+    const {context,decision}=await beginVisit(user,key)
+    const method=password?'รหัสผ่าน':'กุญแจที่จำไว้'
+    const entered=await eventRecord(context,{create:'สร้างบัญชี',restore:'กู้คืนข้อมูล',login:'เข้าสู่ระบบ'}[mode],
+      method+' · '+(remember?'จำเครื่อง':'ไม่จำเครื่อง')+' · '+report.rows.length+' รายการ')
     await profile(user,previous=>{
       if(previous?.record.iv!==existing?.record.iv||(!password&&!previous?.key))throw Error('ข้อมูลเปลี่ยน กรุณาลองอีกครั้ง')
-      return {record,key:remember?key:null}
+      const failed=(previous?.failed||[]).filter(t=>t>Date.now()-retention)
+      const events=retain([...(previous?.events||[]),decision,entered]).slice(-(1000-failed.length))
+      return {record,key:remember?key:null,events,failed}
     })
-    session={user,key,record}
+    session={...context,record}
+    updatePrivacy()
+    $('authMessage').textContent=''
     $('login').reset()
     $('password').value=$('confirm').value=''
     $('identity').textContent=user+(remember?' · จำการเข้าสู่ระบบแล้ว':' · เข้ารหัสในเครื่อง')
@@ -190,13 +204,16 @@ $('login').onsubmit=async e=>{
 }
 $('logout').onclick=async()=>{
   try{
-    await profile(session.user,saved=>({...saved,key:null}))
+    const event=await eventRecord(session,'ออกจากระบบและลืมเครื่อง')
+    await profile(session.user,saved=>appendEvent({...saved,key:null},event))
     channel?.postMessage(session.user)
     $('workspace').hidden=true
     location.reload()
   }catch{$('status').textContent='ลืมเครื่องไม่สำเร็จ โปรดตรวจสอบพื้นที่จัดเก็บ'}
 }
-$('backup').onclick=()=>{
+$('backup').onclick=async()=>{
+  try{await writeEvent('ขอดาวน์โหลดไฟล์สำรอง',data.rows.length+' รายการ')}
+  catch{$('status').textContent='สำรองไม่ได้เนื่องจากบันทึกประวัติไม่สำเร็จ';return}
   const url=URL.createObjectURL(new Blob([JSON.stringify(session.record)],{type:'application/octet-stream'}))
   const link=el('a')
   link.href=url
@@ -210,7 +227,7 @@ function discard(){
   $('review').hidden=true
   $('comparison').replaceChildren()
 }
-$('cancel').onclick=discard
+$('cancel').onclick=()=>{noteEvent('ยกเลิกการนำเข้า');discard()}
 $('open').onclick=()=>$('files').click()
 $('files').onchange=async e=>{
   const file=e.target.files[0]
@@ -223,6 +240,7 @@ $('files').onchange=async e=>{
     const change=compare(data,await parsePDF(file))
     const {added,quotes,duplicates}=change
     const summary='รายการใหม่ '+added.length+' · ซ้ำ '+duplicates+' · ยอดปลายงวดใหม่ '+quotes.length
+    await writeEvent('ตรวจสอบ PDF',summary)
     if(!added.length&&!quotes.length){
       $('status').textContent=summary+' • ข้อมูลตรงกัน ไม่มีการบันทึกซ้ำ'
       return
@@ -235,7 +253,7 @@ $('files').onchange=async e=>{
     $('comparison').append(el('div',summary),el('div','ตรวจว่าเป็นรายงานของ '+session.user+' ก่อนบันทึก ข้อมูลเดิมจะยังอยู่','basis'),list)
     $('review').hidden=false
     $('review').scrollIntoView()
-  }catch(err){$('status').textContent='นำเข้าไม่ได้ • '+err.message+' • ยังไม่ได้บันทึก'}
+  }catch(err){noteEvent('ตรวจสอบ PDF ไม่สำเร็จ');$('status').textContent='นำเข้าไม่ได้ • '+err.message+' • ยังไม่ได้บันทึก'}
   finally{$('open').disabled=false}
 }
 $('save').onclick=async()=>{
@@ -245,15 +263,16 @@ $('save').onclick=async()=>{
   controls.forEach(id=>$(id).disabled=true)
   try{
     const record=await seal(session.user,session.record.salt,session.key,report)
+    const event=await eventRecord(session,'บันทึกข้อมูลใหม่','เพิ่ม '+added.length+' · ซ้ำ '+pending.duplicates+' · ยอดปลายงวด '+quotes.length+' · รวม '+report.rows.length+' รายการ')
     await profile(session.user,saved=>{
       currentRecord(saved)
-      return {...saved,record}
+      return appendEvent({...saved,record},event)
     })
     session.record=record
     discard()
     init(report)
     $('status').textContent='บันทึกแล้ว '+added.length+' รายการ · ยอดปลายงวดใหม่ '+quotes.length+' • ควรสำรองข้อมูลหลังบันทึก'
-  }catch(err){$('status').textContent='บันทึกไม่สำเร็จ • '+err.message}
+  }catch(err){noteEvent('บันทึกข้อมูลไม่สำเร็จ');$('status').textContent='บันทึกไม่สำเร็จ • '+err.message}
   finally{controls.forEach(id=>$(id).disabled=false)}
 }
 setMode('login')
