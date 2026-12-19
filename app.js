@@ -33,7 +33,7 @@ function fundLabel(r,tag){
 }
 async function parsePDF(file){
   const task=loadPDF({data:await file.arrayBuffer(),isEvalSupported:false,useWorkerFetch:false})
-  const rows=[]
+  const rows=[],marks=new Map()
   let fund,fullName,active=false,balance=0,end='',funds=0
   try{
     const doc=await task.promise
@@ -61,6 +61,7 @@ async function parsePDF(file){
         if(!active)throw Error('อ่านลำดับกองทุนไม่ได้')
         if(type==='EB'){
           if(fixed(b,10000)!==balance)throw Error('ยอดคงเหลือไม่ตรงกับรายงาน')
+          marks.set(fund,{date,value:fixed(u,100),units:balance})
           if(iso(date)>end)end=iso(date)
           active=false
           fund=null
@@ -76,7 +77,7 @@ async function parsePDF(file){
       }
     }
     if(!rows.length||active)throw Error('ไม่พบรายงานครบถ้วน')
-    return {rows,end,funds}
+    return {rows,end,funds,marks}
   }finally{await task.destroy()}
 }
 // Integer units (1/10000) and satang. Preserve the statement's order within a day.
@@ -143,6 +144,7 @@ function init(report){
 function replay(){
   const cutoff=$('until').value||data.end
   rows=ledger(data.rows.filter(r=>iso(r.date)<=cutoff),true)
+  showProfit(cutoff)
   selected=rows.find(r=>r.id===selected?.id)??rows.find(r=>r.to.length>1)??rows.at(-1)
   types.forEach(t=>{
     const card=document.querySelector('article.'+t)
@@ -234,7 +236,7 @@ $('files').onchange=async e=>{
     $('notice').textContent='เปิดไม่ได้ • ยังแสดงข้อมูลเดิม ('+(data.rows===demo?'ตัวอย่าง':'รายงานก่อนหน้า')+') '+err.message
   }finally{$('open').disabled=false}
 }
-$('clear').onclick=()=>init({rows:demo,end:'2025-06-10'})
+$('clear').onclick=()=>init({rows:demo,end:'2025-06-10',marks:new Map([['DEMO-A',{date:'10/06/2568',units:4000000,value:460000}],['DEMO-B',{date:'10/06/2568',units:2600000,value:572000}]])})
 $('latest').onclick=()=>{$('until').value=data.end; replay()}
 $('until').onchange=replay
 $('reset').onclick=()=>{$('query').value=$('year').value=$('kind').value=''; render()}
@@ -244,7 +246,6 @@ $('order').onclick=()=>{
   render()
 }
 for(const id of ['query','year','kind']) $(id).oninput=render
-$('clear').click()
 // Traverse each direction separately so sibling purchases do not enter a selected lot's route.
 function route(root){
   const connected=new Set([root])
@@ -272,3 +273,70 @@ function route(root){
   route.append(strip,el('span','แสดงยอดเต็มของแต่ละรายการ • ดูเฉพาะส่วนที่แบ่งจากล็อตในช่องด้านบน'))
   return route
 }
+
+function signed(value){
+  return value==null?'—':(value>0?'+':value<0?'−':'')+baht(Math.abs(value))
+}
+function profitFigure(label,value){
+  const cell=el('div',label)
+  cell.append(el('strong',signed(value),value>0?'positive':value<0?'negative':''))
+  return cell
+}
+function showProfit(cutoff){
+  const panel=$('profit')
+  panel.replaceChildren()
+  if(!rows.length){panel.textContent='ยังไม่มีเงินลงทุน ณ วันที่เลือก';return}
+  const funds=new Map()
+  let bought=0,realized=0,held=0,market=0,complete=true
+  for(const r of rows){
+    if(!funds.has(r.fund))funds.set(r.fund,{row:r,cost:0,units:0,closed:0})
+    const f=funds.get(r.fund)
+    if(r.type==='SUB')bought+=r.amount
+    if(r.type==='SUB'||r.type==='SWIN'){
+      f.cost+=r.amount
+      f.units+=r.units
+    }else{
+      // The statement's proceeds less reported gain give the disposed cost basis.
+      f.cost-=r.amount-r.gain
+      f.units-=r.units
+      f.closed+=r.gain
+      realized+=r.gain
+    }
+  }
+  for(const f of funds.values()){
+    const mark=data.marks.get(f.row.fund)
+    if(!f.units)f.value=0
+    else if(mark&&iso(mark.date)<=cutoff&&mark.units===f.units){
+      f.value=mark.value
+      f.date=mark.date
+    }else{
+      complete=false
+      continue
+    }
+    f.open=f.value-f.cost
+    f.total=f.closed+f.open
+    held+=f.open
+    market+=f.value
+  }
+  const total=complete?realized+held:null
+  const summary=el('div',null,'profits')
+  const main=profitFigure('กำไรขาดทุนสะสมทั้งพอร์ต',total)
+  if(complete&&bought)main.append(el('span',fmt(total/bought*100)+'% ของยอดซื้อใหม่สะสม'))
+  summary.append(main,profitFigure('ขายคืนและสับเปลี่ยนออกแล้ว',realized),profitFigure('ส่วนที่ยังถืออยู่',complete?held:null))
+  panel.append(summary,el('div',complete?
+    'มูลค่าคงเหลือ '+baht(market)+' · ต้นทุนคงเหลือ '+baht(market-held)+' · ใช้ยอดปลายงวดตามวันที่ของแต่ละกองทุน':
+    'ไม่มีราคาย้อนหลังครบทุกกองทุน ณ วันที่เลือก จึงแสดง — ในส่วนที่ยังประเมินไม่ได้','basis'))
+  const details=el('details')
+  details.append(el('summary','ดูกำไรขาดทุนรายกองทุน ('+funds.size+')'))
+  for(const f of [...funds.values()].sort((a,b)=>(b.total??-Infinity)-(a.total??-Infinity))){
+    const line=el('div',null,'profits fund-result')
+    const name=fundLabel(f.row,'button')
+    name.onclick=()=>choose(f.row)
+    const info=el('div')
+    info.append(name,el('div',!f.units?'ปิดสถานะแล้ว':f.date?'มูลค่า '+baht(f.value)+' ณ '+f.date:'ไม่มีราคาย้อนหลัง'))
+    line.append(info,profitFigure('ขาย / สับเปลี่ยน',f.closed),profitFigure('ยังถือ',f.open),profitFigure('รวม',f.total))
+    details.append(line)
+  }
+  panel.append(details,el('div','คำนวณจากรายการในรายงานเท่านั้น ไม่รวมเงินปันผลที่ไม่ได้ระบุ • เปอร์เซ็นต์เป็นผลสะสม ไม่ใช่ผลตอบแทนต่อปี','basis'))
+}
+$('clear').click()

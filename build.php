@@ -15,6 +15,7 @@ $types=['SUB'=>'ซื้อใหม่','RED'=>'ขายคืน','SWIN'=>'�
 <div class="line"><div><div class="over">INVESTMENT TRACE</div><h1>เส้นทางเงินลงทุน</h1></div>
 <label>ดูถึงวันที่ (ค.ศ.) <input type="date" id="until"> <button id="latest">ล่าสุด</button></label></div>
 <p id="notice" role="status"></p>
+<section class="panel" id="profit" aria-label="กำไรขาดทุน"></section>
 <div id="cards">
 <?php foreach($types as $key=>$label): ?>
 <article class="<?= $key ?>"><span><?= $label ?></span><small><?= $key ?></small><strong></strong><div></div></article>
