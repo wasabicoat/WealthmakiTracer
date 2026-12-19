@@ -12,10 +12,29 @@ function fixed(s,scale){
   if(!Number.isFinite(n)) throw Error('ตรวจไม่พบตัวเลขในคอลัมน์ของรายงาน')
   return Math.round(n*scale)
 }
+// Keep PDF spacing between words. Some embedded Thai glyphs decode as NUL.
+function fundTitle(items,header){
+  const text=items.filter(i=>i.transform[4]>header.x+2 && Math.abs(i.transform[5]-header.y)<2)
+    .map(i=>i.str).join('').trim()
+    .replace(/ +\x00/g,'์')
+    .replace(/(หุ)\x00น/g,'$1้น')
+    .replace(/ปุ\x00น/g,"ปุ่น")
+    .replace(/(จ|น|ค)\x00([าว])/g,'$1่$2')
+    .replace(/\x00/g,'�')
+  return text.startsWith('กองทุน')?text:''
+}
+function searchable(text){
+  return text.toUpperCase().replace(/\s+/g,'')
+}
+function fundLabel(r,tag){
+  const label=el(tag,r.fund,tag==='button'?'link':'')
+  if(r.fullName)label.append(el('span',r.fullName,'full-name'))
+  return label
+}
 async function parsePDF(file){
   const task=loadPDF({data:await file.arrayBuffer(),isEvalSupported:false,useWorkerFetch:false})
   const rows=[]
-  let fund,active=false,balance=0,end='',funds=0
+  let fund,fullName,active=false,balance=0,end='',funds=0
   try{
     const doc=await task.promise
     for(let page=1;page<=doc.numPages;page++){
@@ -25,7 +44,10 @@ async function parsePDF(file){
       }))
       cells.sort((a,b)=>b.y-a.y)
       for(const c of cells){
-        if(c.x===61 && /^[A-Z0-9]/.test(c.text)) fund=c.text
+        if(c.x===61 && /^[A-Z0-9]/.test(c.text)){
+          fund=c.text
+          fullName=fundTitle(items,c)
+        }
         if(c.x!==28||!/^\d\d\/\d\d\/\d{4}$/.test(c.text))continue
         const line=cells.filter(i=>Math.abs(i.y-c.y)<2).sort((a,b)=>a.x-b.x)
         const [date,type,a,b,u,v,g,h]=line.map(i=>i.text)
@@ -49,7 +71,7 @@ async function parsePDF(file){
         const units=fixed(u,10000)
         balance+=out?-units:units
         if(units<=0||balance<0||balance!==fixed(v,10000))throw Error('จำนวนหน่วยไม่ตรงกับรายงาน หน้า '+page)
-        rows.push({fund,date,type,page,units,amount:fixed(a,100),nav:fixed(b,10000)/10000,
+        rows.push({fund,fullName,date,type,page,units,amount:fixed(a,100),nav:fixed(b,10000)/10000,
           gain:out?fixed(g,100):null,peer:type==='SWIN'?g:h})
       }
     }
@@ -103,7 +125,7 @@ const demo=[
  ['09/04/2568','SWIN','DEMO-B',7200,360,'DEMO-A'],
  ['20/05/2568','RED','DEMO-A',5500,500,null,300],
  ['10/06/2568','RED','DEMO-B',2200,100,null,200]
-].map(([date,type,fund,amount,units,peer,gain])=>({date,type,fund,amount:amount*100,units:units*10000,nav:amount/units,peer,gain:gain==null?null:gain*100}))
+].map(([date,type,fund,amount,units,peer,gain])=>({date,type,fund,fullName:fund==='DEMO-A'?'กองทุนหุ้นตัวอย่าง':'กองทุนตราสารหนี้ตัวอย่าง',amount:amount*100,units:units*10000,nav:amount/units,peer,gain:gain==null?null:gain*100}))
 let data,rows,selected,direction=-1
 function init(report){
   report.rows.forEach((r,id)=>r.id=id)
@@ -145,7 +167,7 @@ function choose(r){
 function badge(r){return el('b',$('kind').options[types.indexOf(r.type)+1].text,r.type)}
 function node(r,edge){
   const card=el(edge?'button':'div',null,edge?'node':'node focus')
-  card.append(badge(r),el('strong',r.fund),el('em',r.date+' · '+baht(r.amount)),el('em',qty(r.units)+' · NAV '+fmt(r.nav,4)))
+  card.append(badge(r),fundLabel(r,'strong'),el('em',r.date+' · '+baht(r.amount)),el('em',qty(r.units)+' · NAV '+fmt(r.nav,4)))
   if(edge){
     card.onclick=()=>choose(r)
     card.append(el('div',edge.units?'ส่วนที่เชื่อมกัน '+qty(edge.units)+' · '+baht(edge.amount):'รายการคู่สับเปลี่ยน','branch'))
@@ -180,7 +202,7 @@ function render(){
   trace(selected)
   const visible=rows.filter(r=>(!$('kind').value||r.type===$('kind').value)
     &&(!$('year').value||r.date.endsWith($('year').value))
-    &&r.fund.toUpperCase().includes($('query').value.trim().toUpperCase()))
+    &&searchable(r.fund+' '+r.fullName).includes(searchable($('query').value)))
     .sort((a,b)=>direction*a.time.localeCompare(b.time))
   $('count').textContent=visible.length+' รายการ'
   const body=document.querySelector('tbody')
@@ -195,7 +217,7 @@ function render(){
     if(r===selected)tr.className='active'
     tr.onclick=()=>choose(r)
     tr.insertCell().textContent=r.date
-    tr.insertCell().append(el('button',r.fund,'link'))
+    tr.insertCell().append(fundLabel(r,'button'))
     tr.insertCell().append(badge(r))
     for(const n of [fmt(r.units/10000,4),fmt(r.nav,4),baht(r.amount)])tr.insertCell().textContent=n
   }
@@ -240,7 +262,7 @@ function route(root){
   const strip=el('div',null,'strip')
   for(const item of rows.filter(i=>connected.has(i))){
     const button=el('button',null,item===root?'step chosen':'step')
-    button.append(badge(item),el('strong',item.fund),el('small',item.date),el('div',baht(item.amount)))
+    button.append(badge(item),fundLabel(item,'strong'),el('small',item.date),el('div',baht(item.amount)))
     if(item.left)button.append(el('em','เหลือ '+qty(item.left)))
     if(item.type==='RED')button.append(el('em','เงินสด'))
     if(item.type==='SWOUT'&&!item.to.length)button.append(el('em','รอรับเข้า'))

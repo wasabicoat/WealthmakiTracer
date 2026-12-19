@@ -32,7 +32,7 @@ $types=['SUB'=>'ซื้อใหม่','RED'=>'ขายคืน','SWIN'=>'�
 ยอดคงเหลือเป็นจำนวนหน่วยหลังทำรายการ ไม่มีการประเมินราคาตลาดย้อนหลัง</details>
 </section>
 <section class="panel"><div class="line"><h2>ประวัติรายการ <span id="count"></span></h2>
-<div class="filters"><input type="search" id="query" placeholder="ค้นหากองทุน" aria-label="ค้นหากองทุน">
+<div class="filters"><input type="search" id="query" placeholder="ค้นหาชื่อย่อหรือชื่อเต็ม" aria-label="ค้นหาชื่อย่อหรือชื่อเต็ม">
 <select id="year" aria-label="ปี"></select>
 <select id="kind" aria-label="ธุรกรรม"><option value="">ทุกธุรกรรม</option>
 <?php foreach($types as $key=>$label): ?><option value="<?= $key ?>"><?= $label ?></option><?php endforeach ?>
