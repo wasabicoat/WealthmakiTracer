@@ -1,3 +1,4 @@
 *.[pP][dD][fF]
 *.xlsx
 node_modules/
+*.wmbackup

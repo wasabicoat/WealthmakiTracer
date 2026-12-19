@@ -53,10 +53,10 @@ async function parsePDF(file){
         const line=cells.filter(i=>Math.abs(i.y-c.y)<2).sort((a,b)=>a.x-b.x)
         const [date,type,a,b,u,v,g,h]=line.map(i=>i.text)
         if(type==='BB'){
-          if(!fund||active||fixed(b,10000)!==0) throw Error('ต้องใช้รายงานเต็มที่เริ่มจากยอดศูนย์')
+          if(!fund||active||marks.has(fund)) throw Error('พบข้อมูลกองทุนซ้ำหรือไม่ครบใน PDF')
           active=true
           funds++
-          balance=0
+          balance=fixed(b,10000)
           continue
         }
         if(!active)throw Error('อ่านลำดับกองทุนไม่ได้')
@@ -73,11 +73,11 @@ async function parsePDF(file){
         const units=fixed(u,10000)
         balance+=out?-units:units
         if(units<=0||balance<0||balance!==fixed(v,10000))throw Error('จำนวนหน่วยไม่ตรงกับรายงาน หน้า '+page)
-        rows.push({fund,fullName,date,type,page,units,amount:fixed(a,100),nav:fixed(b,10000)/10000,
+        rows.push({fund,fullName,date,type,page,balance,units,amount:fixed(a,100),nav:fixed(b,10000)/10000,
           gain:out?fixed(g,100):null,peer:type==='SWIN'?g:h})
       }
     }
-    if(!rows.length||active)throw Error('ไม่พบรายงานครบถ้วน')
+    if(!funds||active)throw Error('ไม่พบรายงานครบถ้วน')
     return {rows,end,funds,marks}
   }finally{await task.destroy()}
 }
@@ -120,14 +120,6 @@ function ledger(source, historical=false){
   if(rows.some(r=>r.type==='SWIN'&&!r.from.length))throw Error('ไม่พบต้นทางของรายการรับเข้า')
   return rows
 }
-const demo=[
- ['02/01/2568','SUB','DEMO-A',10000,1000],
- ['01/03/2568','SUB','DEMO-A',6000,500],
- ['08/04/2568','SWOUT','DEMO-A',7200,600,'DEMO-B',1200],
- ['09/04/2568','SWIN','DEMO-B',7200,360,'DEMO-A'],
- ['20/05/2568','RED','DEMO-A',5500,500,null,300],
- ['10/06/2568','RED','DEMO-B',2200,100,null,200]
-].map(([date,type,fund,amount,units,peer,gain])=>({date,type,fund,fullName:fund==='DEMO-A'?'กองทุนหุ้นตัวอย่าง':'กองทุนตราสารหนี้ตัวอย่าง',amount:amount*100,units:units*10000,nav:amount/units,peer,gain:gain==null?null:gain*100}))
 let data,rows,selected,direction=-1
 function init(report){
   report.rows.forEach((r,id)=>r.id=id)
@@ -146,8 +138,9 @@ function init(report){
   $('until').max=data.end
   $('until').value=data.end
   $('year').replaceChildren(new Option('ทุกปี',''),...[...new Set(data.rows.map(r=>r.date.slice(-4)))].sort().reverse().map(y=>new Option(y,y)))
-  $('notice').textContent=data.rows===demo?'ข้อมูลจำลอง • กด “เปิด PDF” แล้วเลือกไฟล์รายงานธุรกรรมเพื่อดูประวัติจริงของคุณ':
-    'อ่านครบ '+data.funds+' กองทุน · '+data.rows.length+' รายการ • เลือกธุรกรรมในตาราง แล้วกดที่ก้อนเงินเพื่อไล่ดูต่อ'
+  $('notice').textContent=data.rows.length?
+    data.funds+' กองทุน · '+data.rows.length+' รายการ • กดเปิด PDF เพื่อเพิ่มข้อมูล':
+    'ยังไม่มีข้อมูล • กดเปิด PDF แล้วเลือกรายงานฉบับเต็มที่เริ่มจากยอดศูนย์'
   selected=null
   $('query').value=$('year').value=$('kind').value=''
   replay()
@@ -155,6 +148,10 @@ function init(report){
 function replay(){
   const cutoff=$('until').value||data.end
   rows=ledger(data.rows.filter(r=>iso(r.date)<=cutoff),true)
+  data.marks=new Map()
+  for(const m of data.history){
+    if(iso(m.date)<=cutoff)data.marks.set(m.fund,m)
+  }
   showProfit(cutoff)
   purchases=allocateOrigins(rows,data.marks,cutoff)
   showOrigins()
@@ -245,19 +242,6 @@ function render(){
     for(const n of [fmt(r.units/10000,4),fmt(r.nav,4),baht(r.amount)])tr.insertCell().textContent=n
   }
 }
-$('open').onclick=()=>$('files').click()
-$('files').onchange=async e=>{
-  const file=e.target.files[0]
-  if(!file)return
-  e.target.value=''
-  $('open').disabled=true
-  $('notice').textContent='กำลังตรวจสอบยอดหน่วยและคู่สับเปลี่ยน…'
-  try{init(await parsePDF(file))}
-  catch(err){
-    $('notice').textContent='เปิดไม่ได้ • ยังแสดงข้อมูลเดิม ('+(data.rows===demo?'ตัวอย่าง':'รายงานก่อนหน้า')+') '+err.message
-  }finally{$('open').disabled=false}
-}
-$('clear').onclick=()=>init({rows:demo,end:'2025-06-10',marks:new Map([['DEMO-A',{date:'10/06/2568',units:4000000,value:460000}],['DEMO-B',{date:'10/06/2568',units:2600000,value:572000}]])})
 $('latest').onclick=()=>{$('until').value=data.end; replay()}
 $('until').onchange=replay
 $('reset').onclick=()=>{$('query').value=$('year').value=$('kind').value=''; setCategory('')}
@@ -484,4 +468,3 @@ function setCategory(value){
   render()
 }
 for(const id of ['originType','category'])$(id).onchange=e=>setCategory(e.target.value)
-$('clear').click()

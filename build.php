@@ -1,17 +1,49 @@
 <?php
 chdir(__DIR__);
+function scriptSource($source) {
+    return str_replace(["\r\n","\r"], "\n", $source);
+}
+$pdf = scriptSource(file_get_contents('vendor/pdf.js'));
+$app = scriptSource(file_get_contents('app.js') . "\n" . file_get_contents('vault.js'));
+function digest($source) {
+    return "'sha256-" . base64_encode(hash('sha256', $source, true)) . "'";
+}
 $types=['SUB'=>'ซื้อใหม่','RED'=>'ขายคืน','SWIN'=>'สับเปลี่ยนเข้า','SWOUT'=>'สับเปลี่ยนออก'];
 ?>
 <!doctype html>
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src <?= digest($pdf) ?> <?= digest($app) ?>; base-uri 'none'; form-action 'none'">
 <title>WealthMaki • เส้นทางเงินลงทุน</title>
 <style><?php readfile('style.css') ?></style>
 <header><nav><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#55e0bc"/><path d="M7 12l6 13 5-10 5 10 6-15" stroke="#102940" stroke-width="3" fill="none" stroke-linejoin="round"/></svg> WealthMaki <small>TRACER</small>
-<button id="open">＋ เปิด PDF</button><input id="files" type="file" accept=".pdf,application/pdf" hidden></nav></header>
-<main>
+<button hidden id="open">＋ เปิด PDF</button><input id="files" type="file" accept=".pdf,application/pdf" hidden></nav></header>
+<main id="gate">
+<section class="panel login">
+<div class="over">WEALTHMAKI · PRIVATE</div>
+<h1 id="heading">เข้าสู่ระบบ</h1>
+<form id="login" method="post">
+<label>ชื่อผู้ใช้<input id="user" required maxlength="64" autocomplete="username" autocapitalize="none"></label>
+<label>รหัสผ่าน<input id="password" type="password" required maxlength="256" autocomplete="current-password"></label>
+<label id="confirmLabel" hidden>ยืนยันรหัสผ่าน<input id="confirm" type="password" maxlength="256" autocomplete="new-password"></label>
+<label class="check"><input id="remember" type="checkbox"> จำการเข้าสู่ระบบบนเครื่องนี้</label>
+<div class="basis">เลือกเฉพาะเครื่องส่วนตัว คนที่ใช้เบราว์เซอร์นี้จะเปิดบัญชีที่จำไว้ได้โดยไม่ต้องใช้รหัสผ่าน</div>
+<button class="primary" id="unlock">เข้าสู่ระบบ</button>
+</form>
+<button id="toggle" class="link">สร้างบัญชีใหม่</button>
+<button id="restore" class="link">กู้คืนไฟล์สำรอง</button>
+<input id="backupFile" type="file" accept=".wmbackup" hidden>
+<div id="authMessage" role="alert"></div>
+<div class="basis">ข้อมูลลงทุนเข้ารหัสและเก็บในเบราว์เซอร์นี้เท่านั้น ชื่อผู้ใช้ไม่ได้เข้ารหัส ไม่มีการส่ง PDF ขึ้นเซิร์ฟเวอร์ หากลืมรหัสผ่านจะกู้คืนด้วยไฟล์สำรองไม่ได้</div>
+</section></main>
+<main id="workspace" hidden>
+<div class="line account"><span id="identity"></span><div><button id="backup">สำรองข้อมูล</button> <button id="logout">ออกจากระบบและลืมเครื่องนี้</button></div></div>
+<div id="status" role="status"></div>
+<section id="review" class="panel" hidden>
+<h2>ตรวจสอบก่อนบันทึก</h2><div id="comparison"></div>
+<button class="primary" id="save">บันทึกข้อมูลใหม่</button> <button id="cancel">ยกเลิก</button>
+</section>
 <div class="line"><div><div class="over">INVESTMENT TRACE</div><h1>เส้นทางเงินลงทุน</h1></div>
 <label>ดูถึงวันที่ (ค.ศ.) <input type="date" id="until"> <button id="latest">ล่าสุด</button></label></div>
 <p id="notice" role="status"></p>
@@ -42,8 +74,6 @@ $types=['SUB'=>'ซื้อใหม่','RED'=>'ขายคืน','SWIN'=>'�
 <?php foreach($types as $key=>$label): ?><option value="<?= $key ?>"><?= $label ?></option><?php endforeach ?>
 </select><button id="reset">ล้างตัวกรอง</button></div></div>
 <div class="scroll"><table><thead><tr><th><button id="order">วันที่ ↓</button></th><th>กองทุน · กดดูเส้นทาง</th><th>ธุรกรรม</th><th>จำนวนหน่วย</th><th>NAV</th><th>มูลค่า (บาท)</th></tr></thead><tbody></tbody></table></div></section>
-<footer>อ่าน PDF บนอุปกรณ์นี้เท่านั้น • โหลดหน้าใหม่เพื่อล้างข้อมูล <button id="clear">ล้างข้อมูลทันที</button></footer>
+<footer>เก็บข้อมูลในเบราว์เซอร์นี้ • สำรองข้อมูลก่อนเปลี่ยนเครื่องหรือล้างข้อมูลเว็บไซต์</footer>
 </main>
-<script><?php readfile('vendor/pdf.js') ?>
-
-</script><script><?php readfile('app.js') ?></script></html>
+<script><?= $pdf ?></script><script><?= $app ?></script></html>
