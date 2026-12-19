@@ -16,6 +16,8 @@ $types=['SUB'=>'ซื้อใหม่','RED'=>'ขายคืน','SWIN'=>'�
 <label>ดูถึงวันที่ (ค.ศ.) <input type="date" id="until"> <button id="latest">ล่าสุด</button></label></div>
 <p id="notice" role="status"></p>
 <section class="panel" id="profit" aria-label="กำไรขาดทุน"></section>
+<section class="panel"><div class="line"><h2>กำไรจากเงินซื้อครั้งแรก</h2><select id="originType" aria-label="ประเภทกองทุนต้นทาง"></select></div><div id="origins"></div></section>
+<div class="basis">ยอดธุรกรรมทั้งพอร์ตถึงวันที่เลือก · ตัวกรองประเภทใช้กับเงินซื้อต้นทางและตารางประวัติ</div>
 <div id="cards">
 <?php foreach($types as $key=>$label): ?>
 <article class="<?= $key ?>"><span><?= $label ?></span><small><?= $key ?></small><strong></strong><div></div></article>
@@ -34,6 +36,7 @@ $types=['SUB'=>'ซื้อใหม่','RED'=>'ขายคืน','SWIN'=>'�
 </section>
 <section class="panel"><div class="line"><h2>ประวัติรายการ <span id="count"></span></h2>
 <div class="filters"><input type="search" id="query" placeholder="ค้นหาชื่อย่อหรือชื่อเต็ม" aria-label="ค้นหาชื่อย่อหรือชื่อเต็ม">
+<select id="category" aria-label="ประเภทกองทุน"></select>
 <select id="year" aria-label="ปี"></select>
 <select id="kind" aria-label="ธุรกรรม"><option value="">ทุกธุรกรรม</option>
 <?php foreach($types as $key=>$label): ?><option value="<?= $key ?>"><?= $label ?></option><?php endforeach ?>

@@ -28,6 +28,7 @@ function searchable(text){
 }
 function fundLabel(r,tag){
   const label=el(tag,r.fund,tag==='button'?'link':'')
+  label.append(el('span',categoryOf(r),'category'))
   if(r.fullName)label.append(el('span',r.fullName,'full-name'))
   return label
 }
@@ -132,6 +133,16 @@ function init(report){
   report.rows.forEach((r,id)=>r.id=id)
   ledger(report.rows)
   data=report
+  const groups=new Map()
+  for(const row of report.rows){
+    const name=categoryOf(row)
+    if(!groups.has(name))groups.set(name,new Set())
+    groups.get(name).add(row.fund)
+  }
+  for(const id of ['originType','category']){
+    $(id).replaceChildren(new Option('ทุกประเภทกองทุน',''),
+      ...Array.from(groups,([name,set])=>new Option(name+' ('+set.size+')',name)))
+  }
   $('until').max=data.end
   $('until').value=data.end
   $('year').replaceChildren(new Option('ทุกปี',''),...[...new Set(data.rows.map(r=>r.date.slice(-4)))].sort().reverse().map(y=>new Option(y,y)))
@@ -145,6 +156,8 @@ function replay(){
   const cutoff=$('until').value||data.end
   rows=ledger(data.rows.filter(r=>iso(r.date)<=cutoff),true)
   showProfit(cutoff)
+  purchases=allocateOrigins(rows,data.marks,cutoff)
+  showOrigins()
   selected=rows.find(r=>r.id===selected?.id)??rows.find(r=>r.to.length>1)??rows.at(-1)
   types.forEach(t=>{
     const card=document.querySelector('article.'+t)
@@ -198,11 +211,19 @@ function trace(r){
   if(r.type==='RED')after.append(el('div','ขายคืนเป็นเงินสด · '+baht(r.amount),'node'))
   if(r.type==='SWOUT'&&!r.to.length)after.append(el('div','รอรับเข้า '+r.peer+' · '+baht(r.amount),'node'))
   if(r.left)after.append(el('div','ยังถืออยู่ใน '+r.fund+' · '+qty(r.left),'node'))
+  const related=purchases.filter(p=>p.path.has(r))
+  if(related.length){
+    const block=el('div',null,'related')
+    block.append(el('h3','ผลรวมของเงินซื้อที่เกี่ยวข้อง '+related.length+' ก้อน'))
+    block.append(resultLine(combine(related)),el('div','รวมทุกปลายทางของเงินต้นเหล่านี้ แม้เลือกเพียงบางส่วนของเส้นทาง','basis'))
+    box.append(block)
+  }
   box.append(flow,route(r))
 }
 function render(){
   trace(selected)
-  const visible=rows.filter(r=>(!$('kind').value||r.type===$('kind').value)
+  const visible=rows.filter(r=>(!$('category').value||categoryOf(r)===$('category').value)
+    &&(!$('kind').value||r.type===$('kind').value)
     &&(!$('year').value||r.date.endsWith($('year').value))
     &&searchable(r.fund+' '+r.fullName).includes(searchable($('query').value)))
     .sort((a,b)=>direction*a.time.localeCompare(b.time))
@@ -239,7 +260,7 @@ $('files').onchange=async e=>{
 $('clear').onclick=()=>init({rows:demo,end:'2025-06-10',marks:new Map([['DEMO-A',{date:'10/06/2568',units:4000000,value:460000}],['DEMO-B',{date:'10/06/2568',units:2600000,value:572000}]])})
 $('latest').onclick=()=>{$('until').value=data.end; replay()}
 $('until').onchange=replay
-$('reset').onclick=()=>{$('query').value=$('year').value=$('kind').value=''; render()}
+$('reset').onclick=()=>{$('query').value=$('year').value=$('kind').value=''; setCategory('')}
 $('order').onclick=()=>{
   direction*=-1
   $('order').textContent=direction===1?'วันที่ ↑':'วันที่ ↓'
@@ -320,14 +341,14 @@ function showProfit(cutoff){
   }
   const total=complete?realized+held:null
   const summary=el('div',null,'profits')
-  const main=profitFigure('กำไรขาดทุนสะสมทั้งพอร์ต',total)
+  const main=profitFigure('กำไรขาดทุนสะสมทั้งพอร์ต (ทุกประเภท)',total)
   if(complete&&bought)main.append(el('span',fmt(total/bought*100)+'% ของยอดซื้อใหม่สะสม'))
   summary.append(main,profitFigure('ขายคืนและสับเปลี่ยนออกแล้ว',realized),profitFigure('ส่วนที่ยังถืออยู่',complete?held:null))
   panel.append(summary,el('div',complete?
     'มูลค่าคงเหลือ '+baht(market)+' · ต้นทุนคงเหลือ '+baht(market-held)+' · ใช้ยอดปลายงวดตามวันที่ของแต่ละกองทุน':
     'ไม่มีราคาย้อนหลังครบทุกกองทุน ณ วันที่เลือก จึงแสดง — ในส่วนที่ยังประเมินไม่ได้','basis'))
   const details=el('details')
-  details.append(el('summary','ดูกำไรขาดทุนรายกองทุน ('+funds.size+')'))
+  details.append(el('summary','ดูผลเฉพาะช่วงที่อยู่ในแต่ละกองทุน ('+funds.size+')'))
   for(const f of [...funds.values()].sort((a,b)=>(b.total??-Infinity)-(a.total??-Infinity))){
     const line=el('div',null,'profits fund-result')
     const name=fundLabel(f.row,'button')
@@ -339,4 +360,128 @@ function showProfit(cutoff){
   }
   panel.append(details,el('div','คำนวณจากรายการในรายงานเท่านั้น ไม่รวมเงินปันผลที่ไม่ได้ระบุ • เปอร์เซ็นต์เป็นผลสะสม ไม่ใช่ผลตอบแทนต่อปี','basis'))
 }
+
+function categoryOf(r){
+  const code=searchable(r.fund), name=searchable(r.fullName||'')
+  if(code.includes('THAIESGX'))return 'Thai ESGX'
+  if(code.includes('THAIESG')||name.includes('ไทยเพื่อความยั่งยืน'))return 'Thai ESG'
+  if(code.includes('RMF')||name.includes('เพื่อการเลี้ยงชีพ'))return 'RMF'
+  if(code.includes('SSFX')||name.includes('เพื่อการออมพิเศษ'))return 'SSFX'
+  if(code.includes('SSF')||name.includes('เพื่อการออม'))return 'SSF'
+  if(code.includes('LTF')||name.includes('หุ้นระยะยาว'))return 'LTF'
+  if(/เงินลงทุนเดิม|ครบเงื่อนไขทางภาษี/.test(name))return 'เงินเดิม / ครบเงื่อนไขภาษี'
+  return 'ทั่วไป / ไม่ระบุสิทธิ'
+}
+
+let purchases=[]
+// Split terminal proceeds in satang, rounding cumulative shares so the sum stays exact.
+function distribute(total,parts,weight,assign){
+  const sum=parts.reduce((n,p)=>n+weight(p),0)
+  let used=0,paid=0
+  for(const part of parts){
+    used+=weight(part)
+    const end=used===sum?total:Math.round(total*(used/sum))
+    assign(part,end-paid)
+    paid=end
+  }
+}
+function allocateOrigins(events,marks,cutoff){
+  const roots=new Map(),positions=new Map()
+  for(const r of events){
+    if(r.type==='SUB')roots.set(r,{root:r,path:new Set(),cost:r.amount,cash:0,held:0,pending:0,known:true,ends:[]})
+    if(r.left){
+      if(!positions.has(r.fund))positions.set(r.fund,[])
+      positions.get(r.fund).push(r)
+    }
+  }
+  // Only cash, unsettled transfers and surviving units are endpoints.
+  // A switch itself never contributes additional profit or new capital.
+  function back(r,amount,key,label,path=[]){
+    const chain=[r,...path]
+    if(r.type==='SUB'){
+      const p=roots.get(r)
+      chain.forEach(node=>p.path.add(node))
+      if(amount==null)p.known=false
+      else p[key]+=amount
+      p.ends.push({label,amount})
+    }else if(r.type==='SWIN'){
+      back(r.from[0].row,amount,key,label,chain)
+    }else{
+      distribute(amount??0,r.from,e=>e.units,(e,value)=>
+        back(e.row,amount==null?null:value,key,label,chain))
+    }
+  }
+  for(const r of events){
+    if(r.type==='RED')back(r,r.amount,'cash','ขายคืน '+r.fund+' · '+r.date)
+    if(r.type==='SWOUT'&&!r.to.length)back(r,r.amount,'pending','รอรับเข้า '+r.peer)
+  }
+  for(const [fund,lots] of positions){
+    const mark=marks.get(fund)
+    const priced=mark&&iso(mark.date)<=cutoff&&mark.units===lots.reduce((n,r)=>n+r.left,0)
+    distribute(priced?mark.value:0,lots,r=>r.left,(r,value)=>
+      back(r,priced?value:null,'held','ยังถือ '+fund+(priced?' · '+mark.date:' · ไม่มีราคา')))
+  }
+  return [...roots.values()]
+}
+function combine(list){
+  const out={cost:0,cash:0,held:0,pending:0,known:true}
+  for(const part of list){
+    for(const k of ['cost','cash','held','pending'])out[k]+=part[k]
+    out.known&&=part.known
+  }
+  out.gain=out.known?out.cash+out.held+out.pending-out.cost:null
+  return out
+}
+function resultLine(p){
+  const line=el('div',null,'return-line')
+  for(const [key,title] of [['cost','เงินซื้อเดิม'],['cash','ขายคืนแล้ว'],['held','ยังถืออยู่'],['pending','รอรับเข้า']]){
+    if(key==='pending'&&!p.pending)continue
+    const col=el('div',title)
+    col.append(el('strong',key==='held'&&!p.known?'ไม่มีราคา':baht(p[key])))
+    line.append(col)
+  }
+  const gain=profitFigure(!p.known?'ยังสรุปไม่ได้':p.gain<0?'ขาดทุนสุทธิ':p.gain>0?'กำไรสุทธิ':'เท่าทุน',p.gain)
+  if(p.known&&p.cost)gain.append(el('span',fmt(p.gain/p.cost*100)+'%'))
+  line.append(gain)
+  return line
+}
+function showOrigins(){
+  const box=$('origins'),type=$('originType').value
+  const list=purchases.filter(p=>!type||categoryOf(p.root)===type)
+  box.replaceChildren()
+  if(!list.length){box.textContent='ไม่มีเงินซื้อใหม่ในกลุ่มนี้ถึงวันที่เลือก';return}
+  box.append(resultLine(combine(list)),el('div','ขายคืน + มูลค่าที่ยังถือ + เงินรอรับเข้า − เงินเงินซื้อเดิม • ไม่บวกยอดสับเปลี่ยนซ้ำ','basis'))
+  box.append(el('div','จัดกลุ่มตามกองแรกที่ซื้อ • ประมาณรายล็อตด้วย FIFO และเฉลี่ยตามสัดส่วนหน่วยเมื่อรวมเงินหลายก้อน • ใช้ราคาปลายงวดใน PDF','basis'))
+  const groups=new Map()
+  for(const p of list){
+    if(!groups.has(p.root.fund))groups.set(p.root.fund,[])
+    groups.get(p.root.fund).push(p)
+  }
+  const outer=el('details')
+  outer.append(el('summary','ดูต้นทาง '+groups.size+' กองทุน · '+list.length+' ก้อน'))
+  for(const group of [...groups.values()].sort((a,b)=>Number(b.some(p=>p.path.size>1))-Number(a.some(p=>p.path.size>1)))){
+    const details=el('details'),title=el('summary')
+    const names=new Set(group.flatMap(p=>[...p.path].filter(r=>r.type==='SWIN').map(r=>r.fund)))
+    title.append(group[0].root.fund+' · '+group.length+' ก้อน',el('span',categoryOf(group[0].root),'category'))
+    if(names.size)title.append(el('div','สับเปลี่ยนไป '+[...names].join(', '),'basis'))
+    title.append(resultLine(combine(group)))
+    details.append(title)
+    for(const p of group){
+      const lot=el('div',null,'lot')
+      const button=el('button','ดูเส้นทาง · ซื้อ '+p.root.date+' #'+(p.root.id+1))
+      button.onclick=()=>choose(p.root)
+      lot.append(button,resultLine(combine([p])))
+      for(const end of p.ends)lot.append(el('div',end.label+' • '+(end.amount==null?'—':baht(end.amount)),'basis'))
+      details.append(lot)
+    }
+    outer.append(details)
+  }
+  box.append(outer)
+}
+function setCategory(value){
+  $('originType').value=$('category').value=value
+  showOrigins()
+  render()
+}
+for(const id of ['originType','category'])$(id).onchange=e=>setCategory(e.target.value)
 $('clear').click()
