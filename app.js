@@ -1,0 +1,252 @@
+const $=id=>document.getElementById(id)
+const types=[...$('kind').options].slice(1).map(o=>o.value)
+const fmt=(v,n=2)=>v.toLocaleString('en-US',{minimumFractionDigits:n,maximumFractionDigits:n})
+const baht=cents=>'฿'+fmt(cents/100)
+const qty=units=>fmt(units/10000,4)+' หน่วย'
+function iso(date){
+  const [d,m,y]=date.split('/')
+  return [Number(y)-543,m,d].join('-')
+}
+function fixed(s,scale){
+  const n=Number(s?.replaceAll(',',''))
+  if(!Number.isFinite(n)) throw Error('ตรวจไม่พบตัวเลขในคอลัมน์ของรายงาน')
+  return Math.round(n*scale)
+}
+async function parsePDF(file){
+  const task=loadPDF({data:await file.arrayBuffer(),isEvalSupported:false,useWorkerFetch:false})
+  const rows=[]
+  let fund,active=false,balance=0,end='',funds=0
+  try{
+    const doc=await task.promise
+    for(let page=1;page<=doc.numPages;page++){
+      const {items}=await (await doc.getPage(page)).getTextContent()
+      const cells=items.filter(i=>i.str.trim()).map(i=>({
+        text:i.str.trim(),x:Math.round(i.transform[4]),y:i.transform[5]
+      }))
+      cells.sort((a,b)=>b.y-a.y)
+      for(const c of cells){
+        if(c.x===61 && /^[A-Z0-9]/.test(c.text)) fund=c.text
+        if(c.x!==28||!/^\d\d\/\d\d\/\d{4}$/.test(c.text))continue
+        const line=cells.filter(i=>Math.abs(i.y-c.y)<2).sort((a,b)=>a.x-b.x)
+        const [date,type,a,b,u,v,g,h]=line.map(i=>i.text)
+        if(type==='BB'){
+          if(!fund||active||fixed(b,10000)!==0) throw Error('ต้องใช้รายงานเต็มที่เริ่มจากยอดศูนย์')
+          active=true
+          funds++
+          balance=0
+          continue
+        }
+        if(!active)throw Error('อ่านลำดับกองทุนไม่ได้')
+        if(type==='EB'){
+          if(fixed(b,10000)!==balance)throw Error('ยอดคงเหลือไม่ตรงกับรายงาน')
+          if(iso(date)>end)end=iso(date)
+          active=false
+          fund=null
+          continue
+        }
+        if(!types.includes(type))throw Error('พบประเภทธุรกรรมที่ยังไม่รองรับ')
+        const out=type==='RED'||type==='SWOUT'
+        const units=fixed(u,10000)
+        balance+=out?-units:units
+        if(units<=0||balance<0||balance!==fixed(v,10000))throw Error('จำนวนหน่วยไม่ตรงกับรายงาน หน้า '+page)
+        rows.push({fund,date,type,page,units,amount:fixed(a,100),nav:fixed(b,10000)/10000,
+          gain:out?fixed(g,100):null,peer:type==='SWIN'?g:h})
+      }
+    }
+    if(!rows.length||active)throw Error('ไม่พบรายงานครบถ้วน')
+    return {rows,end,funds}
+  }finally{await task.destroy()}
+}
+// Integer units (1/10000) and satang. Preserve the statement's order within a day.
+function ledger(source, historical=false){
+  const rows=source.map((r,id)=>({...r,id:r.id??id,time:iso(r.date),left:r.units,from:[],to:[]}))
+    .sort((a,b)=>a.time.localeCompare(b.time))
+  const lots=new Map()
+  for(const r of rows){
+    if(!lots.has(r.fund))lots.set(r.fund,[])
+    const queue=lots.get(r.fund)
+    if(['SUB','SWIN'].includes(r.type)){
+      queue.push(r)
+      continue
+    }
+    let allocated=0
+    while(r.left){
+      const lot=queue[0]
+      if(!lot)throw Error('ไม่มีหน่วยต้นทางเพียงพอ')
+      const units=Math.min(lot.left,r.left)
+      lot.left-=units
+      r.left-=units
+      const total=Math.round(r.amount*(r.units-r.left)/r.units)
+      const edge={units,amount:total-allocated}
+      allocated=total
+      lot.to.push({...edge,row:r})
+      r.from.push({...edge,row:lot})
+      if(!lot.left)queue.shift()
+    }
+  }
+  for(const out of rows.filter(r=>r.type==='SWOUT')){
+    const matches=rows.filter(r=>r.type==='SWIN'&&r.fund===out.peer&&r.peer===out.fund
+      &&r.amount===out.amount&&r.time>=out.time)
+    if(historical && !matches.length)continue
+    if(matches.length!==1||matches[0].from.length)throw Error('จับคู่สับเปลี่ยนไม่ได้แน่ชัด')
+    const entry=matches[0]
+    out.to.push({row:entry})
+    entry.from.push({row:out})
+  }
+  if(rows.some(r=>r.type==='SWIN'&&!r.from.length))throw Error('ไม่พบต้นทางของรายการรับเข้า')
+  return rows
+}
+const demo=[
+ ['02/01/2568','SUB','DEMO-A',10000,1000],
+ ['01/03/2568','SUB','DEMO-A',6000,500],
+ ['08/04/2568','SWOUT','DEMO-A',7200,600,'DEMO-B',1200],
+ ['09/04/2568','SWIN','DEMO-B',7200,360,'DEMO-A'],
+ ['20/05/2568','RED','DEMO-A',5500,500,null,300],
+ ['10/06/2568','RED','DEMO-B',2200,100,null,200]
+].map(([date,type,fund,amount,units,peer,gain])=>({date,type,fund,amount:amount*100,units:units*10000,nav:amount/units,peer,gain:gain==null?null:gain*100}))
+let data,rows,selected,direction=-1
+function init(report){
+  report.rows.forEach((r,id)=>r.id=id)
+  ledger(report.rows)
+  data=report
+  $('until').max=data.end
+  $('until').value=data.end
+  $('year').replaceChildren(new Option('ทุกปี',''),...[...new Set(data.rows.map(r=>r.date.slice(-4)))].sort().reverse().map(y=>new Option(y,y)))
+  $('notice').textContent=data.rows===demo?'ข้อมูลจำลอง • กด “เปิด PDF” แล้วเลือกไฟล์รายงานธุรกรรมเพื่อดูประวัติจริงของคุณ':
+    'อ่านครบ '+data.funds+' กองทุน · '+data.rows.length+' รายการ • เลือกธุรกรรมในตาราง แล้วกดที่ก้อนเงินเพื่อไล่ดูต่อ'
+  selected=null
+  $('query').value=$('year').value=$('kind').value=''
+  replay()
+}
+function replay(){
+  const cutoff=$('until').value||data.end
+  rows=ledger(data.rows.filter(r=>iso(r.date)<=cutoff),true)
+  selected=rows.find(r=>r.id===selected?.id)??rows.find(r=>r.to.length>1)??rows.at(-1)
+  types.forEach(t=>{
+    const card=document.querySelector('article.'+t)
+    const group=rows.filter(r=>r.type===t)
+    card.querySelector('strong').textContent=baht(group.reduce((s,r)=>s+r.amount,0))
+    card.querySelector('div').textContent=group.length+' รายการ'
+  })
+  render()
+}
+function el(tag,text,cls){
+  const e=document.createElement(tag)
+  e.textContent=text??''
+  if(cls)e.className=cls
+  return e
+}
+function choose(r){
+  selected=r
+  render()
+  $('trace').focus({preventScroll:true})
+  $('trace').scrollIntoView({block:'start'})
+}
+function badge(r){return el('b',$('kind').options[types.indexOf(r.type)+1].text,r.type)}
+function node(r,edge){
+  const card=el(edge?'button':'div',null,edge?'node':'node focus')
+  card.append(badge(r),el('strong',r.fund),el('em',r.date+' · '+baht(r.amount)),el('em',qty(r.units)+' · NAV '+fmt(r.nav,4)))
+  if(edge){
+    card.onclick=()=>choose(r)
+    card.append(el('div',edge.units?'ส่วนที่เชื่อมกัน '+qty(edge.units)+' · '+baht(edge.amount):'รายการคู่สับเปลี่ยน','branch'))
+  }else{
+    if(r.gain!=null)card.append(el('em','กำไร/ขาดทุน '+baht(r.gain)))
+    if(r.page)card.append(el('em','PDF หน้า '+r.page+' · รายการ #'+(r.id+1)))
+  }
+  return card
+}
+function trace(r){
+  const box=$('paths')
+  box.replaceChildren()
+  $('hint').textContent='แบ่งล็อตโดยประมาณด้วย FIFO · กดแต่ละก้อนเพื่อดูต่อ'
+  if(!r){box.textContent='ยังไม่มีรายการถึงวันที่เลือก';return}
+  const flow=el('div',null,'flow')
+  const [before,center,after]=['01  เงินมาจากไหน','02  รายการที่เลือก','03  เงินไปไหน'].map(label=>{
+    const stage=el('div',null,'stage'),list=el('div')
+    stage.append(el('h3',label),list)
+    flow.append(stage)
+    return list
+  })
+  center.append(node(r))
+  for(const e of r.from)before.append(node(e.row,e))
+  for(const e of r.to)after.append(node(e.row,e))
+  if(r.type==='SUB')before.append(el('div','เงินซื้อใหม่ · '+baht(r.amount),'node'))
+  if(r.type==='RED')after.append(el('div','ขายคืนเป็นเงินสด · '+baht(r.amount),'node'))
+  if(r.type==='SWOUT'&&!r.to.length)after.append(el('div','รอรับเข้า '+r.peer+' · '+baht(r.amount),'node'))
+  if(r.left)after.append(el('div','ยังถืออยู่ใน '+r.fund+' · '+qty(r.left),'node'))
+  box.append(flow,route(r))
+}
+function render(){
+  trace(selected)
+  const visible=rows.filter(r=>(!$('kind').value||r.type===$('kind').value)
+    &&(!$('year').value||r.date.endsWith($('year').value))
+    &&r.fund.toUpperCase().includes($('query').value.trim().toUpperCase()))
+    .sort((a,b)=>direction*a.time.localeCompare(b.time))
+  $('count').textContent=visible.length+' รายการ'
+  const body=document.querySelector('tbody')
+  body.replaceChildren()
+  if(!visible.length){
+    const cell=body.insertRow().insertCell()
+    cell.colSpan=6
+    cell.textContent='ไม่พบรายการที่ตรงกับตัวกรอง'
+  }
+  for(const r of visible){
+    const tr=body.insertRow()
+    if(r===selected)tr.className='active'
+    tr.onclick=()=>choose(r)
+    tr.insertCell().textContent=r.date
+    tr.insertCell().append(el('button',r.fund,'link'))
+    tr.insertCell().append(badge(r))
+    for(const n of [fmt(r.units/10000,4),fmt(r.nav,4),baht(r.amount)])tr.insertCell().textContent=n
+  }
+}
+$('open').onclick=()=>$('files').click()
+$('files').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  e.target.value=''
+  $('open').disabled=true
+  $('notice').textContent='กำลังตรวจสอบยอดหน่วยและคู่สับเปลี่ยน…'
+  try{init(await parsePDF(file))}
+  catch(err){
+    $('notice').textContent='เปิดไม่ได้ • ยังแสดงข้อมูลเดิม ('+(data.rows===demo?'ตัวอย่าง':'รายงานก่อนหน้า')+') '+err.message
+  }finally{$('open').disabled=false}
+}
+$('clear').onclick=()=>init({rows:demo,end:'2025-06-10'})
+$('latest').onclick=()=>{$('until').value=data.end; replay()}
+$('until').onchange=replay
+$('reset').onclick=()=>{$('query').value=$('year').value=$('kind').value=''; render()}
+$('order').onclick=()=>{
+  direction*=-1
+  $('order').textContent=direction===1?'วันที่ ↑':'วันที่ ↓'
+  render()
+}
+for(const id of ['query','year','kind']) $(id).oninput=render
+$('clear').click()
+// Traverse each direction separately so sibling purchases do not enter a selected lot's route.
+function route(root){
+  const connected=new Set([root])
+  function walk(r,key){
+    for(const {row} of r[key]){
+      if(connected.has(row))continue
+      connected.add(row)
+      walk(row,key)
+    }
+  }
+  walk(root,'from')
+  walk(root,'to')
+  const route=el('div',null,'route')
+  route.append(el('h3','เส้นทางทั้งหมดที่เชื่อมกับรายการนี้ · เรียงตามเวลา'))
+  const strip=el('div',null,'strip')
+  for(const item of rows.filter(i=>connected.has(i))){
+    const button=el('button',null,item===root?'step chosen':'step')
+    button.append(badge(item),el('strong',item.fund),el('small',item.date),el('div',baht(item.amount)))
+    if(item.left)button.append(el('em','เหลือ '+qty(item.left)))
+    if(item.type==='RED')button.append(el('em','เงินสด'))
+    if(item.type==='SWOUT'&&!item.to.length)button.append(el('em','รอรับเข้า'))
+    button.onclick=()=>choose(item)
+    strip.append(button)
+  }
+  route.append(strip,el('span','แสดงยอดเต็มของแต่ละรายการ • ดูเฉพาะส่วนที่แบ่งจากล็อตในช่องด้านบน'))
+  return route
+}
